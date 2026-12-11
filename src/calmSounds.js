@@ -47,7 +47,7 @@ function startWaves(ctx) {
 
   const now = ctx.currentTime
   gain.gain.setValueAtTime(0.0001, now)
-  gain.gain.exponentialRampToValueAtTime(0.12, now + 0.8)
+  gain.gain.exponentialRampToValueAtTime(0.08, now + 0.8)
   source.start()
   lfo.start()
   swell.start()
@@ -83,7 +83,7 @@ function startRain(ctx) {
   bedPeak.Q.value = 0.7
   bedPeak.gain.value = 3
   const bedGain = ctx.createGain()
-  bedGain.gain.value = 0.55
+  bedGain.gain.value = 0.38
   bed.connect(bedHigh)
   bedHigh.connect(bedLow)
   bedLow.connect(bedPeak)
@@ -97,7 +97,7 @@ function startRain(ctx) {
   mistFilter.frequency.value = 3200
   mistFilter.Q.value = 0.6
   const mistGain = ctx.createGain()
-  mistGain.gain.value = 0.12
+  mistGain.gain.value = 0.08
   mist.connect(mistFilter)
   mistFilter.connect(mistGain)
   mistGain.connect(master)
@@ -146,7 +146,7 @@ function startRain(ctx) {
 
   const now = ctx.currentTime
   master.gain.setValueAtTime(0.0001, now)
-  master.gain.exponentialRampToValueAtTime(0.11, now + 1.1)
+  master.gain.exponentialRampToValueAtTime(0.075, now + 1.1)
   bed.start()
   mist.start()
   sway.start()

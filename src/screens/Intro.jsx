@@ -20,7 +20,7 @@ export function Splash() {
 const SLIDES = [
   { img: '/images/onboarding-1.jpg', alt: 'ولي أمر يلعب مع طفله', title: 'العب وتعلّم', text: 'أنشطة تفاعلية بتساعد طفلك يتواصل ويعبّر عن مشاعره ويتعلّم مهارات جديدة.' },
   { img: '/images/onboarding-2.jpg', alt: 'أم تبتسم لطفلها', title: 'مناسب لسن طفلك', text: 'أنشطة مناسبة لسن طفلك، عشان يلعب ويتعلّم براحته.' },
-  { img: '/images/onboarding-3.jpg', alt: 'أخصائية تتابع طفلاً', title: 'متابعة آمنة بصلاحياتك', text: 'اطمئني على طفلك خطوة بخطوة، وكل حاجة بصلاحياتك.' },
+  { img: '/images/onboarding-3.jpg', alt: 'أخصائية تتابع طفلاً', title: 'إنتي بتختاري الأخصائي', text: 'ولي الأمر يختار أخصائي الكلام أو التوحد للطفل، ويتابع كل خطوة بصلاحياته.' },
 ]
 
 // Steps live in state, so the URL stays /onboarding for all three slides.
@@ -58,6 +58,7 @@ export function Welcome() {
       <div style={{ fontSize: 20, fontWeight: 700 }}>تواصُل</div>
       <div style={{ alignSelf: 'center' }}><LogoTile /></div>
       <h1 className="center" style={{ fontSize: 26, lineHeight: 1.5 }}>معاً لتواصل أفضل مع طفلك</h1>
+      <p className="sub center">للأطفال اللي عندهم صعوبة في الكلام أو توحد. ولي الأمر هو اللي يختار الأخصائي.</p>
       <div className="cards">
         {TOPICS.map((t) => (
           <div key={t.label} className="card">

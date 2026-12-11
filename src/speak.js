@@ -1,5 +1,4 @@
-// Read Arabic (Egyptian colloquial) aloud for kids.
-// Prefers a system Arabic voice; otherwise uses online Egyptian Arabic TTS.
+// Fully offline Arabic speech for kids (bundled mp3 first, system voice fallback).
 
 let currentAudio = null
 let currentUtterance = null
@@ -8,7 +7,7 @@ let stopRequested = false
 let queueId = 0
 
 const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'
-const PART_GAP_MS = 280
+const PART_GAP_MS = 260
 
 function ensureVoices() {
   if (!window.speechSynthesis) return
@@ -20,8 +19,12 @@ function ensureVoices() {
 
 if (typeof window !== 'undefined') ensureVoices()
 
+function allVoices() {
+  return window.speechSynthesis?.getVoices?.() || []
+}
+
 function pickArabicVoice() {
-  const voices = window.speechSynthesis?.getVoices?.() || []
+  const voices = allVoices()
   return (
     voices.find((v) => v.lang === 'ar-EG') ||
     voices.find((v) => v.lang === 'ar-SA') ||
@@ -67,6 +70,42 @@ export function isSpeaking() {
   return speaking || !!window.speechSynthesis?.speaking || (!!currentAudio && !currentAudio.paused)
 }
 
+function normalizePart(part) {
+  if (part && typeof part === 'object') {
+    return {
+      text: String(part.text || '').replace(/⭐/g, '').replace(/\s+/g, ' ').trim(),
+      audio: part.audio || null,
+    }
+  }
+  return {
+    text: String(part || '').replace(/⭐/g, '').replace(/\s+/g, ' ').trim(),
+    audio: null,
+  }
+}
+
+function playUrl(url) {
+  const audio = new Audio(url)
+  // Soft & calm Egyptian offline clips
+  audio.volume = 0.32
+  audio.playbackRate = 0.93
+  currentAudio = audio
+  return new Promise((resolve, reject) => {
+    audio.onended = () => {
+      if (currentAudio === audio) currentAudio = null
+      resolve(!stopRequested)
+    }
+    audio.onerror = () => {
+      if (currentAudio === audio) currentAudio = null
+      reject(new Error('audio play failed'))
+    }
+    if (stopRequested) {
+      resolve(false)
+      return
+    }
+    audio.play().catch(reject)
+  })
+}
+
 function speakChunkSystem(text) {
   const voice = pickArabicVoice()
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance || !voice) {
@@ -78,11 +117,11 @@ function speakChunkSystem(text) {
       return
     }
     const u = new SpeechSynthesisUtterance(text)
-    u.lang = voice.lang || 'ar-EG'
+    u.lang = voice.lang || 'ar-SA'
     u.voice = voice
-    u.rate = 0.95
-    u.pitch = 1
-    u.volume = 0.55
+    u.rate = 0.88
+    u.pitch = 0.92
+    u.volume = 0.45
     u.onend = () => {
       if (currentUtterance === u) currentUtterance = null
       resolve(!stopRequested)
@@ -98,71 +137,28 @@ function speakChunkSystem(text) {
         return
       }
       window.speechSynthesis.speak(u)
-    }, 60)
+    }, 40)
   })
 }
 
-async function speakChunkOnline(text) {
-  if (stopRequested) return false
-  const res = await fetch('https://freeapi.pro/api/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      text,
-      voiceIndex: 139, // Egyptian Arabic — Salma
-      rate: -8,
-      pitch: -2,
-    }),
-  })
-  if (!res.ok) throw new Error(`tts ${res.status}`)
-  if (stopRequested) return false
+async function speakChunk(part) {
+  const { text, audio } = normalizePart(part)
+  if ((!text && !audio) || stopRequested) return false
 
-  const buf = await res.arrayBuffer()
-  if (!buf.byteLength) throw new Error('empty audio')
-  if (stopRequested) return false
-
-  const blob = new Blob([buf], { type: res.headers.get('content-type') || 'audio/mpeg' })
-  const url = URL.createObjectURL(blob)
-  const audio = new Audio(url)
-  audio.volume = 0.55
-  currentAudio = audio
-
-  return new Promise((resolve, reject) => {
-    audio.onended = () => {
-      URL.revokeObjectURL(url)
-      if (currentAudio === audio) currentAudio = null
-      resolve(!stopRequested)
+  if (audio) {
+    try {
+      if (await playUrl(audio)) return true
+    } catch {
+      // fall through to offline system voice
     }
-    audio.onerror = () => {
-      URL.revokeObjectURL(url)
-      if (currentAudio === audio) currentAudio = null
-      reject(new Error('audio play failed'))
-    }
-    if (stopRequested) {
-      URL.revokeObjectURL(url)
-      resolve(false)
-      return
-    }
-    audio.play().catch(reject)
-  })
+  }
+  if (stopRequested || !text) return false
+  return speakChunkSystem(text)
 }
 
-async function speakChunk(text) {
-  const clean = String(text || '').replace(/\s+/g, ' ').trim()
-  if (!clean || stopRequested) return false
-  const usedSystem = await speakChunkSystem(clean)
-  if (usedSystem || stopRequested) return usedSystem
-  return speakChunkOnline(clean)
-}
-
-/**
- * Speak one or more Arabic phrases, one by one, with a short pause.
- * `parts` can be a string or string[].
- */
+/** Speak offline. Parts: string or { text, audio }. */
 export async function speakArabic(parts, { onEnd, onStart } = {}) {
-  const list = (Array.isArray(parts) ? parts : [parts])
-    .map((p) => String(p || '').replace(/⭐/g, '').replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
+  const list = (Array.isArray(parts) ? parts : [parts]).map(normalizePart).filter((p) => p.text || p.audio)
 
   if (!list.length) {
     onEnd?.()

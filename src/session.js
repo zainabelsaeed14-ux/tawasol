@@ -68,15 +68,19 @@ export function loginUser({ email, password }) {
   ensureDemoUsers()
   const user = readUsers()[email.toLowerCase()]
   if (!user || user.password !== password) return null
-  const age = user.childAge
-  const role = age >= 4 && age <= 6 ? 'child' : user.role
+  const children = Array.isArray(user.children) ? user.children : []
+  const active = children.find((c) => c.age >= 4 && c.age <= 6) || children[0]
   return setSession({
     name: user.name,
     email: user.email,
-    role,
-    childName: user.childName,
-    childBirth: user.childBirth,
-    childAge: user.childAge,
+    role: user.role,
+    children,
+    childName: active?.childName || user.childName,
+    childBirth: active?.birth || user.childBirth,
+    childAge: active?.age ?? user.childAge,
+    focus: user.focus,
+    specialistId: user.specialistId,
+    specialistName: user.specialistName,
   })
 }
 
@@ -94,19 +98,39 @@ export function getSession() {
 }
 
 export function homeFor(role) {
-  return role === 'child' ? '/kid' : '/welcome'
+  if (role === 'specialist') return '/specialist'
+  if (role === 'child') return '/kid'
+  if (role === 'parent') return getChildren().length > 1 ? '/child/pick' : '/kid'
+  return '/welcome'
 }
 
-/** Save child info after parent signup. Ages 4–6 use the kid interface. */
+/** Append a child to the parent's list and mark them as the active child. */
 export function saveChildProfile({ childName, birth, age }) {
   const session = getSession() || {}
+  const existing = Array.isArray(session.children) ? session.children.slice() : []
+  // Migrate older single-child sessions into the list once.
+  if (!existing.length && session.childName) {
+    existing.push({
+      id: 'legacy',
+      childName: session.childName,
+      birth: session.childBirth,
+      age: session.childAge,
+    })
+  }
+  const child = {
+    id: `${Date.now()}-${existing.length + 1}`,
+    childName,
+    birth,
+    age,
+  }
+  const children = [...existing, child]
   const next = {
     ...session,
-    childName,
-    childBirth: birth,
-    childAge: age,
+    children,
+    childName: child.childName,
+    childBirth: child.birth,
+    childAge: child.age,
   }
-  if (age >= 4 && age <= 6) next.role = 'child'
 
   if (session.email) {
     const users = readUsers()
@@ -114,15 +138,56 @@ export function saveChildProfile({ childName, birth, age }) {
     if (users[key]) {
       users[key] = {
         ...users[key],
-        childName,
-        childBirth: birth,
-        childAge: age,
-        role: age >= 4 && age <= 6 ? 'child' : users[key].role,
+        children,
+        childName: child.childName,
+        childBirth: child.birth,
+        childAge: child.age,
       }
       writeUsers(users)
     }
   }
   return setSession(next)
+}
+
+export function getChildren() {
+  const session = getSession()
+  if (Array.isArray(session?.children) && session.children.length) return session.children
+  if (session?.childName) {
+    return [{ childName: session.childName, birth: session.childBirth, age: session.childAge }]
+  }
+  return []
+}
+
+/** Prefer a 4–6 year old as the active kid profile. */
+export function setActiveChild(child) {
+  if (!child) return getSession()
+  return remember({
+    childName: child.childName,
+    childBirth: child.birth,
+    childAge: child.age,
+  })
+}
+
+function remember(patch) {
+  const session = getSession() || {}
+  const next = { ...session, ...patch }
+  if (session.email) {
+    const users = readUsers()
+    const key = session.email.toLowerCase()
+    if (users[key]) {
+      users[key] = { ...users[key], ...patch }
+      writeUsers(users)
+    }
+  }
+  return setSession(next)
+}
+
+export function saveFocus(focus) {
+  return remember({ focus })
+}
+
+export function saveSpecialist(person) {
+  return remember({ specialistId: person.id, specialistName: person.name })
 }
 
 const STARS_KEY = 'tawasol.stars'

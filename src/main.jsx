@@ -3,9 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import './index.css'
 import { Onboarding, Splash, Welcome } from './screens/Intro'
-import { AccountType, ChildData, SignUp } from './screens/Register'
+import { AccountType, ChildData, ChildPick, SignUp } from './screens/Register'
 import { ForgotPassword, Login, ResetPassword } from './screens/Account'
 import { KidBubbles, KidCalm, KidCalmPick, KidFeelings, KidGames, KidHome, KidRewards, KidWhatToDo } from './screens/Kid'
+import { SpecialistHome } from './screens/Parent'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -17,9 +18,14 @@ createRoot(document.getElementById('root')).render(
         <Route path="/account-type" element={<AccountType />} />
         <Route path="/signup" element={<SignUp />} />
         <Route path="/child" element={<ChildData />} />
+        <Route path="/child/pick" element={<ChildPick />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot" element={<ForgotPassword />} />
         <Route path="/reset" element={<ResetPassword />} />
+        <Route path="/parent" element={<Navigate to="/kid" replace />} />
+        <Route path="/parent/specialists" element={<Navigate to="/kid" replace />} />
+        <Route path="/parent/specialists/:id" element={<Navigate to="/kid" replace />} />
+        <Route path="/specialist" element={<SpecialistHome />} />
         <Route path="/kid" element={<KidHome />} />
         <Route path="/kid/feelings" element={<KidFeelings />} />
         <Route path="/kid/calm" element={<KidCalmPick />} />

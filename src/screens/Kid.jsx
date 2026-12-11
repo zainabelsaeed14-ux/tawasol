@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { playBubblePop } from '../bubblePop'
+import { playBubblePop, unlockBubbleAudio } from '../bubblePop'
 import { playCalmSound } from '../calmSounds'
 import { addStar, getSession, getStars } from '../session'
-import { isSpeaking, speakArabic, stopSpeaking } from '../speak'
 import { BackButton } from '../ui'
 
 // Child (4-6) screens. Stars start at 0 and grow when tasks are finished.
@@ -94,66 +93,6 @@ function KidHeader({ title, back = KID, backState }) {
       <BackButton back={back} onClick={go} />
       <h1>{title}</h1>
     </div>
-  )
-}
-
-const CHOICE_ORDINAL = ['الأول', 'التاني', 'التالت', 'الرابع']
-
-function SpeakButton({ parts, label = 'اسمع الكلام' }) {
-  const [talking, setTalking] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const key = Array.isArray(parts) ? parts.join('|') : String(parts || '')
-  useEffect(() => () => stopSpeaking(), [])
-  useEffect(() => {
-    stopSpeaking()
-    setTalking(false)
-    setLoading(false)
-  }, [key])
-  const stop = () => {
-    stopSpeaking()
-    setTalking(false)
-    setLoading(false)
-  }
-  const start = async () => {
-    if (talking || loading || isSpeaking()) {
-      stop()
-      return
-    }
-    setLoading(true)
-    const ok = await speakArabic(parts, {
-      onStart: () => {
-        setLoading(false)
-        setTalking(true)
-      },
-      onEnd: () => {
-        setLoading(false)
-        setTalking(false)
-      },
-    })
-    if (!ok) {
-      setLoading(false)
-      setTalking(false)
-    }
-  }
-  if (talking || loading) {
-    return (
-      <button type="button" className="speak-btn stop" aria-label="إيقاف القراءة" onClick={stop}>
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
-        </svg>
-        <span>{loading ? '...' : 'إيقاف'}</span>
-      </button>
-    )
-  }
-  return (
-    <button type="button" className="speak-btn" aria-label={label} onClick={start}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M3 10v4h4l5 4V6L7 10H3z" fill="currentColor" />
-        <path d="M16 8.5a5 5 0 0 1 0 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M18.5 5.5a9 9 0 0 1 0 13" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" opacity=".55" />
-      </svg>
-      <span>اسمع</span>
-    </button>
   )
 }
 
@@ -605,11 +544,6 @@ export function KidWhatToDo() {
     setPicked(null)
     setAskNext(false)
   }
-  const speakParts = [
-    'أعمل إيه؟',
-    scenario.prompt,
-    ...scenario.options.map((o, i) => `الاختيار ${CHOICE_ORDINAL[i] || ar(i + 1)}، ${o.label}`),
-  ]
   return (
     <KidPage tone="play">
       <div className="bubbles-top">
@@ -618,7 +552,6 @@ export function KidWhatToDo() {
           withText
           onClick={() => navigate(backTo, backTo === `${KID}/rewards` ? { state: reopenTips } : undefined)}
         />
-        <SpeakButton parts={speakParts} label="اسمع السؤال والاختيارات" />
       </div>
       <div style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14 }}>
         <h1 className="center" style={{ fontSize: 30 }}>أعمل إيه؟</h1>
@@ -678,8 +611,17 @@ export function KidBubbles() {
     setEarned(false)
   }
   const pop = (id) => {
-    if (soundOn) playBubblePop()
+    if (soundOn) {
+      unlockBubbleAudio().then(() => playBubblePop())
+    }
     setPopping(id)
+  }
+  const toggleSound = () => {
+    setSoundOn((on) => {
+      const next = !on
+      if (next) unlockBubbleAudio().then(() => playBubblePop())
+      return next
+    })
   }
   const navigate = useNavigate()
   const location = useLocation()
@@ -697,7 +639,7 @@ export function KidBubbles() {
           className={`sound-toggle ${soundOn ? '' : 'off'}`}
           aria-pressed={!soundOn}
           aria-label={soundOn ? 'إيقاف صوت الفرقعة' : 'تشغيل صوت الفرقعة'}
-          onClick={() => setSoundOn((on) => !on)}
+          onClick={toggleSound}
         >
           {soundOn ? '🔊 صوت' : '🔇 واقف'}
         </button>
